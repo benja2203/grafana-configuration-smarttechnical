@@ -1,0 +1,73 @@
+version: "3.8"
+
+services:
+  grafana:
+    image: grafana/grafana:10.4.5
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin123
+
+      # === Variables usadas en datasource SmartMySQL ===
+      MYSQL_HOST: crossover.proxy.rlwy.net
+      MYSQL_PORT: "54529"
+      MYSQL_DB: railway
+      MYSQL_USER: root
+      GRAFANA_MYSQL_PASSWORD: "JzEKwPSwKdxFlxWkvPQwqYNuzxDkFNUW"
+    depends_on:
+      - prometheus
+      - loki
+    networks: [ obs ]
+    volumes:
+      # Persistencia de Grafana (no pierdes dashboards/usuarios)
+      - grafana_data:/var/lib/grafana
+      # Provisioning (datasources + dashboards)
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks: [ obs ]
+
+  blackbox:
+    image: prom/blackbox-exporter:v0.25.0
+    container_name: blackbox
+    ports:
+      - "9115:9115"
+    volumes:
+      - ./blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+    command: --config.file=/etc/blackbox_exporter/config.yml
+    networks: [ obs ]
+
+  loki:
+    image: grafana/loki:2.9.8
+    container_name: loki
+    ports:
+      - "3100:3100"
+    command: -config.file=/etc/loki/local-config.yml
+    volumes:
+      - ./loki/local-config.yml:/etc/loki/local-config.yml:ro
+    networks: [ obs ]
+
+  promtail:
+    image: grafana/promtail:2.9.8
+    container_name: promtail
+    command: -config.file=/etc/promtail/promtail.yml
+    volumes:
+      - ./promtail/promtail.yml:/etc/promtail/promtail.yml:ro
+      # opcional: logs de tu máquina
+      - /var/log:/var/log
+    networks: [ obs ]
+
+networks:
+  obs: {}
+
+volumes:
+  grafana_data: {}
